@@ -3,6 +3,11 @@ import { Request as IRequest, Response as IResponse } from 'express'
 import { google } from 'googleapis'
 import { IJob } from '~/utils/audit-list/types'
 
+const SHEET_BY_VARIANT: Record<string, string> = {
+  '1': '/audit-list/jobs',
+  '2': '/audit-list/jobs-2', // <-- Название второго листа в Google Таблице
+}
+
 const _getJobs = ({
   sheetData: rows,
 }): IJob[] => {
@@ -43,11 +48,16 @@ const _getJobs = ({
 
 export const getJobs = async (req: IRequest, res: IResponse) => {
   const { limit = 1000 } = req.body
+  const variant = String(req.query.variant || '1')
+  const sheetName = SHEET_BY_VARIANT[variant] || SHEET_BY_VARIANT['1']
+
   const maxLimit = 500
   const modifiedLimit = limit <= maxLimit ? limit : maxLimit
 
   const result: any = {
     _originalBody: req.body,
+    _variant: variant,
+    _sheetName: sheetName,
   }
 
   let auth: any
@@ -61,7 +71,7 @@ export const getJobs = async (req: IRequest, res: IResponse) => {
     return res.status(500).send({
       ...result,
       ok: false,
-      message: err.message || 'No err.message'
+      message: (err as Error).message || 'No err.message'
     })
   }
 
@@ -72,28 +82,20 @@ export const getJobs = async (req: IRequest, res: IResponse) => {
   const googleSheets = google.sheets({ version: 'v4', auth: client })
   const spreadsheetId = '1W4zNhgtbVyZr8Sh9ge37zAzlIVpRBahh6O2w3vepYi8'
 
-  // Get metadata about spreadsheet
-  // const metaData = await googleSheets.spreadsheets.get({
-  //   auth,
-  //   spreadsheetId,
-  // })
-
-  // Write row(s) to spreadsheet
-  let gRes: any
-
   // Read rows from spreadsheet
+  let gRes: any
   try {
     gRes = await googleSheets.spreadsheets.values.get({
       auth,
       spreadsheetId,
-      range: `/audit-list/jobs!A3:E${2 + modifiedLimit}`,
+      range: `${sheetName}!A3:E${2 + modifiedLimit}`,
     })
   } catch (err) {
     console.log(err)
     return res.status(500).send({
       ...result,
       ok: false,
-      message: err.message || 'No err.message'
+      message: (err as Error).message || 'No err.message'
     })
   }
 
