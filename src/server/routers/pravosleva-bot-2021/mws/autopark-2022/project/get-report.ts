@@ -69,7 +69,12 @@ export const getProjectReport = async (req: IRequest, res: IResponse, next: INex
       }
       // --
 
-      return res.status(200).json({ ok: true, report })
+      return res.status(200).json({
+        ok: true,
+        report,
+        name: projectData?.name,
+        description: projectData?.description,
+      })
     } catch (err) {
       console.log(err)
       return res.status(500).send({
